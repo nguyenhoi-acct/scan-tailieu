@@ -196,6 +196,13 @@ function warp(img,q,max){
  [s,d,a,b,M].forEach(x=>x.delete());
  return out;
 }
+/* Làm nét nhẹ cho chữ rõ hơn */
+function sharpen(c){
+ const s=cv.imread(c),b=new cv.Mat();
+ cv.GaussianBlur(s,b,new cv.Size(0,0),1.2);cv.addWeighted(s,1.5,b,-.5,0,s);
+ cv.imshow(c,s);s.delete();b.delete();
+ return c;
+}
 function filter(c,mode){
  if(mode==='color')return c;
  const s=cv.imread(c),g=new cv.Mat();cv.cvtColor(s,g,cv.COLOR_RGBA2GRAY);
@@ -213,7 +220,7 @@ function filter(c,mode){
 }
 async function render(pg,max){
  const img=await loadImg(pg.blob);
- let c=filter(warp(img,pg.q,max),mode);
+ let c=filter(sharpen(warp(img,pg.q,max)),mode);
  if(pg.rot){
   const side=pg.rot%180,r=canvas(side?c.height:c.width,side?c.width:c.height),x=r.getContext('2d');
   x.translate(r.width/2,r.height/2);x.rotate(pg.rot*Math.PI/180);x.drawImage(c,-c.width/2,-c.height/2);
@@ -242,11 +249,11 @@ async function capture(q){
  if(!ready)return say('Bộ nhận diện chưa tải xong, chờ một chút.');
  capturing=true;$('count').textContent='';
  try{
-  const k=Math.min(1,2400/Math.max(video.videoWidth,video.videoHeight));
+  const k=Math.min(1,3840/Math.max(video.videoWidth,video.videoHeight));
   const c=canvas(video.videoWidth*k,video.videoHeight*k);
   c.getContext('2d').drawImage(video,0,0,c.width,c.height);
   const found=q||detect(c);
-  const pg={q:found||[{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}],rot:0,blob:await toBlob(c,.88)};
+  const pg={q:found||[{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}],rot:0,blob:await toBlob(c,.95)};
   lastSig=found?signature(c,found):null;changed=false;
   free(c);await thumb(pg);pages.push(pg);count();
   navigator.vibrate?.(80);
@@ -342,7 +349,7 @@ function draw(){
   const d=document.createElement('div');d.className='page';
   d.innerHTML=`<img alt="Trang ${i+1}" src="${pg.thumb}"><div class="tools"><b>Trang ${i+1}</b>
   <button data-a="up">Lên</button><button data-a="down">Xuống</button><button data-a="rot">Xoay</button><button data-a="fix">Sửa góc</button><button data-a="del" class="del">Xóa</button></div>`;
-  d.querySelector('img').onclick=async()=>{busy('Đang mở…');const c=await render(pg,1600);$('big').firstChild.src=c.toDataURL('image/jpeg',.85);free(c);busy();$('big').style.display='block'};
+  d.querySelector('img').onclick=async()=>{busy('Đang mở…');const c=await render(pg,2400);$('big').firstChild.src=c.toDataURL('image/jpeg',.92);free(c);busy();$('big').style.display='block'};
   d.onclick=async e=>{
    const a=e.target.dataset.a;if(!a)return;
    if(a==='fix')return openEdit(pg,'pages');
@@ -363,7 +370,7 @@ $('level').onchange=$('name').oninput=stale;
 /* Xuất PDF A4 */
 $('make').onclick=async()=>{
  if(!pages.length)return alert('Chưa có trang nào.');
- const [max,q0]=[[1300,.5],[1700,.65],[2200,.8]][$('level').value];
+ const [max,q0]=[[1400,.6],[2000,.75],[3300,.92]][$('level').value];
  try{
   let pdf;
   for(let i=0;i<pages.length;i++){
