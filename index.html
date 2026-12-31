@@ -17,7 +17,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:17px -
 .screen.on{display:flex}
 .stage{flex:1;position:relative;min-height:0;background:#000;overflow:hidden}
 .stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-#msg{position:absolute;left:12px;right:12px;top:12px;padding:10px;border-radius:10px;background:#000b;color:#fff;text-align:center}
+#msg{position:absolute;left:8px;right:8px;top:8px;padding:6px 8px;font-size:14px;pointer-events:none;border-radius:10px;background:#000b;color:#fff;text-align:center}
 #count{position:absolute;inset:0;display:grid;place-items:center;font-size:120px;font-weight:700;color:#fff;text-shadow:0 2px 12px #000;pointer-events:none}
 .bar{display:flex;gap:10px;padding:10px 12px;align-items:center}
 button,select,input{font:inherit;min-height:52px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px}
@@ -54,7 +54,13 @@ button{font-weight:600}
 .row output{text-align:right;font-variant-numeric:tabular-nums}
 .row.off{opacity:.35}
 #adj .bar{padding:6px 0}
-#shot{flex:0 0 84px;height:84px;border-radius:50%;background:#fff;border:7px solid var(--go)}
+#dock{gap:6px;padding:6px 8px}
+#dock button{min-height:48px;padding:2px 4px;font-size:13px;line-height:1.2}
+#dock #shot{flex:0 0 66px;height:66px;border-radius:50%;background:#fff;border:6px solid var(--go)}
+#opts{position:absolute;left:8px;right:8px;bottom:8px;padding:4px 0;border-radius:16px;background:var(--bg);box-shadow:0 4px 20px #0008}
+#opts .bar{padding:4px 8px}
+#opts button,#opts select{min-height:44px}
+#start{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);white-space:nowrap;padding:0 28px}
 #list{flex:1;overflow:auto;padding:12px}
 .page{display:flex;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px}
 .page img{width:110px;height:150px;object-fit:contain;background:#8883}
@@ -93,8 +99,12 @@ button{font-weight:600}
   <div id="count"></div>
   <div id="done" aria-label="Đã chụp xong"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></div>
   <div id="msg" role="status">Bấm “Bật camera” và chọn Cho phép.</div>
+  <button id="start" class="go">Bật camera</button>
+  <div id="opts" hidden>
+   <div class="bar modes" role="group" aria-label="Chế độ ảnh cho tất cả các trang"><button data-m="color">Màu</button><button data-m="gray">Xám</button><button data-m="bw">Đen trắng</button></div>
+   <div class="bar"><select id="delay" aria-label="Số giây chờ"><option value="2">Chờ 2 giây</option><option value="3">Chờ 3 giây</option><option value="5" selected>Chờ 5 giây</option><option value="10">Chờ 10 giây</option></select><button id="tune">Chỉnh sáng…</button></div>
+  </div>
  </div>
- <div class="bar modes" role="group" aria-label="Chế độ ảnh cho tất cả các trang"><button data-m="color">Màu</button><button data-m="gray">Xám</button><button data-m="bw">Đen trắng</button></div>
  <div id="adj">
   <label class="row">Độ sáng<input type="range" data-k="br" min="-50" max="50" step="5"><output></output></label>
   <label class="row">Tương phản<input type="range" data-k="co" min="-50" max="100" step="5"><output></output></label>
@@ -102,14 +112,11 @@ button{font-weight:600}
   <label class="row">Độ nét<input type="range" data-k="sh" min="0" max="150" step="10"><output></output></label>
   <div class="bar"><button id="adjReset">Mặc định</button><button id="adjDone" class="go">Bắt đầu chụp</button></div>
  </div>
- <div class="bar shoot">
+ <div class="bar shoot" id="dock">
+  <button id="opt" aria-expanded="false">Tùy chọn</button>
   <button id="auto" class="go">Tự chụp: Bật</button>
-  <select id="delay" aria-label="Số giây chờ"><option value="2">Chờ 2 giây</option><option value="3">Chờ 3 giây</option><option value="5" selected>Chờ 5 giây</option><option value="10">Chờ 10 giây</option></select>
- </div>
- <div class="bar shoot"><button id="tune">Chỉnh sáng, tương phản…</button></div>
- <div class="bar shoot">
-  <button id="start" class="go">Bật camera</button>
   <button id="shot" aria-label="Chụp tay"></button>
+  <button id="newScan">Bản quét mới</button>
   <button id="toList">Trang (0)</button>
  </div>
 </section>
@@ -127,7 +134,7 @@ button{font-weight:600}
   <div class="bar">
    <select id="level" aria-label="Mức nén"><option value="0">Nhẹ nhất</option><option value="1" selected>Vừa (dưới 200 KB)</option><option value="2">Nét nhất (file lớn)</option></select>
   </div>
-  <div class="bar"><button id="back">Quét thêm</button><button id="make" class="go">Tạo PDF</button></div>
+  <div class="bar"><button id="back">Quét thêm</button><button id="newScan2">Bản quét mới</button><button id="make" class="go">Tạo PDF</button></div>
   <div class="bar" id="shareBar" hidden><button id="share" class="go">Lưu hoặc chia sẻ PDF</button></div>
  </div>
 </section>
@@ -348,6 +355,7 @@ function paintAdj(){
 function saveAdj(){paintAdj();stale();try{localStorage.setItem('adj',JSON.stringify(adj))}catch(e){}}
 function openAdj(){
  if(capturing)return;
+ showOpts(false);
  if(!stream?.active)return say('Hãy bấm “Bật camera” trước.');
  before=JSON.stringify(adj);$('pv').width=$('pv').height=0;$('cam').classList.add('tuning');$('count').textContent='';paintAdj();
  say(ready?'Chỉnh ảnh cho vừa ý rồi bấm “Bắt đầu chụp”.':'Đang tải bộ nhận diện (lần đầu hơi lâu)…');
@@ -457,7 +465,24 @@ function draw(){
  });
 }
 $('big').onclick=()=>{$('big').style.display='none';$('big').firstChild.removeAttribute('src')};
-$('toList').onclick=()=>{draw();show('pages')};
+$('toList').onclick=()=>{showOpts(false);draw();show('pages')};
+
+/* Bảng tùy chọn: chỉ hiện khi cần để camera được rộng */
+function showOpts(on){$('opts').hidden=!on;$('opt').setAttribute('aria-expanded',on)}
+$('opt').onclick=()=>showOpts($('opts').hidden);
+overlay.onclick=()=>showOpts(false);
+
+/* Bản quét mới: xóa các trang, giữ nguyên camera đang mở nên không phải cấp quyền lại */
+function newScan(){
+ if(capturing)return;
+ if(pages.length&&!confirm('Tạo bản quét mới? '+pages.length+' trang hiện tại sẽ bị xóa. Nếu cần giữ, hãy lưu PDF trước.'))return;
+ pages=[];editing=null;lastSig=null;changed=true;lost=0;stableAt=Date.now();
+ $('name').value='';count();stale();showOpts(false);show('cam');
+ overlay.getContext('2d').clearRect(0,0,overlay.width,overlay.height);
+ if(!stream?.getTracks().some(t=>t.readyState==='live'))startCam();
+ else say('Bản quét mới. Đưa tờ giấy vào khung hình.');
+}
+$('newScan').onclick=$('newScan2').onclick=newScan;
 $('back').onclick=()=>{show('cam');if(!stream?.active)startCam()};
 $('level').onchange=$('name').oninput=stale;
 
