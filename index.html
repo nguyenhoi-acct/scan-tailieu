@@ -102,7 +102,7 @@ button{font-weight:600}
   <button id="start" class="go">Bật camera</button>
   <div id="opts" hidden>
    <div class="bar modes" role="group" aria-label="Chế độ ảnh cho tất cả các trang"><button data-m="color">Màu</button><button data-m="gray">Xám</button><button data-m="bw">Đen trắng</button></div>
-   <div class="bar"><select id="delay" aria-label="Số giây chờ"><option value="2">Chờ 2 giây</option><option value="3">Chờ 3 giây</option><option value="5" selected>Chờ 5 giây</option><option value="10">Chờ 10 giây</option></select><button id="tune">Chỉnh sáng…</button></div>
+   <div class="bar"><select id="delay" aria-label="Số giây chờ"><option value="2" selected>Chờ 2 giây</option><option value="3">Chờ 3 giây</option><option value="5">Chờ 5 giây</option><option value="10">Chờ 10 giây</option></select><button id="tune">Chỉnh sáng…</button></div>
   </div>
  </div>
  <div id="adj">
@@ -123,7 +123,7 @@ button{font-weight:600}
 
 <section class="screen" id="edit">
  <div class="stage"><canvas id="ec" style="touch-action:none"></canvas></div>
- <div class="bar"><button id="full">Lấy toàn ảnh</button><button id="ok" class="go">Xong</button></div>
+ <div class="bar"><button id="ok" class="go">Xong</button></div>
 </section>
 
 <section class="screen" id="pages">
@@ -201,30 +201,50 @@ function order(p){
  let i=0;p.forEach((q,k)=>{if(q.x+q.y<p[i].x+p[i].y)i=k});
  return p.slice(i).concat(p.slice(0,i));
 }
+/* Tìm tờ giấy bằng 3 cách: vùng ít màu (giấy trắng trên gỗ), đường viền, vùng sáng. Chọn khung có mép rõ nhất. */
 function detect(src){
- const k=480/Math.max(src.videoWidth||src.width,src.videoHeight||src.height);
- const c=canvas((src.videoWidth||src.width)*k,(src.videoHeight||src.height)*k);
- c.getContext('2d').drawImage(src,0,0,c.width,c.height);
- const m=cv.imread(c),g=new cv.Mat(),b=new cv.Mat(),ker=cv.Mat.ones(3,3,cv.CV_8U);
+ const W=src.videoWidth||src.width,H=src.videoHeight||src.height,k=480/Math.max(W,H);
+ const c=canvas(W*k,H*k);c.getContext('2d').drawImage(src,0,0,c.width,c.height);
+ const m=cv.imread(c),rgb=new cv.Mat(),hsv=new cv.Mat(),ch=new cv.MatVector(),g=new cv.Mat(),edge=new cv.Mat(),b=new cv.Mat();
+ const k3=cv.Mat.ones(3,3,cv.CV_8U),k9=cv.Mat.ones(9,9,cv.CV_8U);
+ cv.cvtColor(m,rgb,cv.COLOR_RGBA2RGB);cv.cvtColor(rgb,hsv,cv.COLOR_RGB2HSV);cv.split(hsv,ch);
+ const sat=ch.get(1);cv.GaussianBlur(sat,sat,new cv.Size(5,5),0);
  cv.cvtColor(m,g,cv.COLOR_RGBA2GRAY);cv.GaussianBlur(g,g,new cv.Size(5,5),0);
- let best=null,area=c.width*c.height*.15;
- for(let pass=0;pass<2&&!best;pass++){
-  if(pass===0){cv.Canny(g,b,40,120);cv.dilate(b,b,ker)}
+ cv.Canny(g,edge,30,100);cv.dilate(edge,edge,k3);
+ const near=new cv.Mat();cv.dilate(edge,near,k3);
+ const total=c.width*c.height;let best=null,score=0;
+ /* tỉ lệ 4 cạnh của khung nằm trên mép thật trong ảnh */
+ const support=p=>{let hit=0,n=0;for(let i=0;i<4;i++){const u=p[i],v=p[(i+1)%4];for(let t=1;t<40;t++){
+  const x=Math.round(u.x+(v.x-u.x)*t/40),y=Math.round(u.y+(v.y-u.y)*t/40);n++;
+  if(x>2&&y>2&&x<c.width-3&&y<c.height-3&&near.data[y*c.width+x])hit++}}return hit/n};
+ for(let pass=0;pass<3;pass++){
+  if(pass===0)cv.threshold(sat,b,0,255,cv.THRESH_BINARY_INV+cv.THRESH_OTSU);
+  else if(pass===1)edge.copyTo(b);
   else cv.threshold(g,b,0,255,cv.THRESH_BINARY+cv.THRESH_OTSU);
+  /* xóa dây, chữ, vật mảnh đè lên giấy */
+  if(pass!==1){cv.morphologyEx(b,b,cv.MORPH_CLOSE,k9);cv.morphologyEx(b,b,cv.MORPH_OPEN,k9)}
   const cs=new cv.MatVector(),h=new cv.Mat();
   cv.findContours(b,cs,h,cv.RETR_LIST,cv.CHAIN_APPROX_SIMPLE);
   for(let i=0;i<cs.size();i++){
-   const n=cs.get(i),a=new cv.Mat();
-   cv.approxPolyDP(n,a,.02*cv.arcLength(n,true),true);
-   const s=Math.abs(cv.contourArea(a));
-   if(a.rows===4&&s>area&&s<c.width*c.height*.97&&cv.isContourConvex(a)){
-    area=s;best=order([0,1,2,3].map(j=>({x:a.data32S[j*2]/c.width,y:a.data32S[j*2+1]/c.height})));
+   const n=cs.get(i),hull=new cv.Mat(),a=new cv.Mat();
+   cv.convexHull(n,hull);
+   const hs=Math.abs(cv.contourArea(hull));
+   if(hs>total*.15){
+    const len=cv.arcLength(hull,true);
+    for(let e=.01;e<=.08;e+=.01){
+     cv.approxPolyDP(hull,a,e*len,true);
+     if(a.rows!==4)continue;
+     const p=order([0,1,2,3].map(j=>({x:a.data32S[j*2],y:a.data32S[j*2+1]})));
+     const s=Math.abs(cv.contourArea(a)),sp=support(p);
+     const v=sp*sp*sp*Math.sqrt(s/total)*Math.min(1,s/hs);
+     if(s>total*.15&&s<total*.95&&sp>.45&&v>score){score=v;best=p.map(q=>({x:q.x/c.width,y:q.y/c.height}))}
+    }
    }
-   n.delete();a.delete();
+   n.delete();hull.delete();a.delete();
   }
   cs.delete();h.delete();
  }
- [m,g,b,ker].forEach(x=>x.delete());free(c);
+ [m,rgb,hsv,ch,sat,g,edge,near,b,k3,k9].forEach(x=>x.delete());free(c);
  return best; /* toạ độ từ 0 đến 1 */
 }
 
@@ -319,7 +339,7 @@ async function capture(q){
   const k=Math.min(1,3840/Math.max(video.videoWidth,video.videoHeight));
   const c=canvas(video.videoWidth*k,video.videoHeight*k);
   c.getContext('2d').drawImage(video,0,0,c.width,c.height);
-  const found=q||detect(c);
+  const found=detect(c)||q; /* dò lại trên ảnh vừa chụp cho khớp */
   const pg={q:found||[{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}],rot:0,blob:await toBlob(c,.95)};
   lastSig=found?signature(c,found):null;changed=false;
   free(c);await thumb(pg);pages.push(pg);count();
@@ -436,7 +456,6 @@ ec.onpointermove=e=>{
  c.x=lim(c.x+p.x-last.x);c.y=lim(c.y+p.y-last.y);last=p;drawEdit();
 };
 ec.onpointerup=ec.onpointercancel=()=>{drag=null;drawEdit()};
-$('full').onclick=()=>{eq=[{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}];drawEdit()};
 $('ok').onclick=async()=>{
  editing.q=order(eq);busy('Đang cắt ảnh…');
  try{await thumb(editing)}catch(e){alert('Không cắt được, hãy chỉnh lại 4 góc.')}
